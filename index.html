@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic Tac Toe</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --x: #38bdf8;
+    --o: #fb7185;
+    --text: #e2e8f0;
+    --win: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+  }
+  h1 { margin: 0; }
+  #status { font-size: 1.2rem; min-height: 1.5em; }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    gap: 8px;
+  }
+  .cell {
+    width: 100px;
+    height: 100px;
+    background: var(--card);
+    border: none;
+    border-radius: 12px;
+    font-size: 3rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform .1s;
+  }
+  .cell:hover:not(:disabled) { transform: scale(1.05); }
+  .cell.X { color: var(--x); }
+  .cell.O { color: var(--o); }
+  .cell.win { background: var(--win); color: #fff; }
+  .controls { display: flex; gap: 10px; align-items: center; }
+  select, button.action {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    background: var(--card);
+    color: var(--text);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  #score { display: flex; gap: 24px; font-size: 1.1rem; }
+</style>
+</head>
+<body>
+  <h1>Tic Tac Toe</h1>
+  <div id="score">
+    <span>X: <b id="sx">0</b></span>
+    <span>Draw: <b id="sd">0</b></span>
+    <span>O: <b id="so">0</b></span>
+  </div>
+  <div id="status"></div>
+  <div id="board"></div>
+  <div class="controls">
+    <select id="mode">
+      <option value="pvp">Two players</option>
+      <option value="cpu">Vs Computer</option>
+    </select>
+    <button class="action" id="restart">Restart</button>
+  </div>
+
+<script>
+  const WINS = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const modeEl = document.getElementById('mode');
+  const score = { X: 0, O: 0, D: 0 };
+
+  let board, current, over;
+
+  function init() {
+    board = Array(9).fill('');
+    current = 'X';
+    over = false;
+    boardEl.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const b = document.createElement('button');
+      b.className = 'cell';
+      b.addEventListener('click', () => play(i));
+      boardEl.appendChild(b);
+    }
+    statusEl.textContent = "X's turn";
+  }
+
+  function winnerLine(b) {
+    return WINS.find(([a, c, d]) => b[a] && b[a] === b[c] && b[a] === b[d]);
+  }
+
+  function play(i) {
+    if (over || board[i]) return;
+    place(i);
+    if (!over && modeEl.value === 'cpu' && current === 'O') {
+      setTimeout(cpuMove, 350);
+    }
+  }
+
+  function place(i) {
+    board[i] = current;
+    const cell = boardEl.children[i];
+    cell.textContent = current;
+    cell.classList.add(current);
+    cell.disabled = true;
+
+    const line = winnerLine(board);
+    if (line) {
+      line.forEach(k => boardEl.children[k].classList.add('win'));
+      statusEl.textContent = `${current} wins! 🎉`;
+      score[current]++;
+      finish();
+    } else if (board.every(Boolean)) {
+      statusEl.textContent = "It's a draw!";
+      score.D++;
+      finish();
+    } else {
+      current = current === 'X' ? 'O' : 'X';
+      statusEl.textContent = `${current}'s turn`;
+    }
+  }
+
+  function finish() {
+    over = true;
+    [...boardEl.children].forEach(c => c.disabled = true);
+    document.getElementById('sx').textContent = score.X;
+    document.getElementById('so').textContent = score.O;
+    document.getElementById('sd').textContent = score.D;
+  }
+
+  // Minimax: computer plays O, never loses
+  function minimax(b, player) {
+    const line = winnerLine(b);
+    if (line) return b[line[0]] === 'O' ? 1 : -1;
+    if (b.every(Boolean)) return 0;
+    const scores = [];
+    b.forEach((v, i) => {
+      if (!v) {
+        b[i] = player;
+        scores.push(minimax(b, player === 'O' ? 'X' : 'O'));
+        b[i] = '';
+      }
+    });
+    return player === 'O' ? Math.max(...scores) : Math.min(...scores);
+  }
+
+  function cpuMove() {
+    if (over) return;
+    let best = -Infinity, move = -1;
+    board.forEach((v, i) => {
+      if (!v) {
+        board[i] = 'O';
+        const s = minimax(board, 'X');
+        board[i] = '';
+        if (s > best) { best = s; move = i; }
+      }
+    });
+    place(move);
+  }
+
+  document.getElementById('restart').addEventListener('click', init);
+  modeEl.addEventListener('change', init);
+  init();
+</script>
+</body>
+</html>
